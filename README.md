@@ -2,11 +2,13 @@
 
 # Заказы и чаты Starvell в Telegram
 
-**Установка**　[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-windows-2c0a.svg" alt="Windows" align="absmiddle">](#установка-на-windows) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-ubuntu-i-debian-99ff.svg" alt="Ubuntu и Debian" align="absmiddle">](#установка-на-linux-ubuntu--debian) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-docker-2bbd.svg" alt="Docker" align="absmiddle">](#docker)
+**Установка**<br>
+[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-windows-2c0a.svg" alt="Windows" align="absmiddle">](#установка-на-windows) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-ubuntu-i-debian-99ff.svg" alt="Ubuntu и Debian" align="absmiddle">](#установка-на-linux-ubuntu--debian) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-docker-2bbd.svg" alt="Docker" align="absmiddle">](#docker)
 
 Бот показывает продажи, чаты, отзывы и статистику Starvell в Telegram. Для просмотра данных подключите Seller API. Для работы с заказами и ответов покупателям доступен отдельный режим сессии.
 
-**Настройка**　[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-konfiguratsiya-9656.svg" alt="Конфигурация" align="absmiddle">](#конфигурация) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-plaginy-d849.svg" alt="Плагины" align="absmiddle">](#плагины) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-podderzhka-79a6.svg" alt="Поддержка" align="absmiddle">](#контакты)
+**Настройка**<br>
+[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-konfiguratsiya-9656.svg" alt="Конфигурация" align="absmiddle">](#конфигурация) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-plaginy-d849.svg" alt="Плагины" align="absmiddle">](#плагины) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-podderzhka-79a6.svg" alt="Поддержка" align="absmiddle">](#контакты)
 
 ## Что изменилось в [версии 1.5](https://github.com/exfador/starvell_api/releases/tag/1.5)
 
@@ -63,11 +65,13 @@
 
 Файл: **`config/osnova.json`** (создаётся при первом запуске частично автоматически).
 
+Токен для `BOT_TOKEN` выдаёт [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-botfather-b52b.svg" alt="@BotFather" align="absmiddle">](https://t.me/botfather).
+
 Основные поля:
 
 | Поле | Описание |
 |------|----------|
-| `BOT_TOKEN` | токен от [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-botfather-b52b.svg" alt="@BotFather" align="absmiddle">](https://t.me/botfather) |
+| `BOT_TOKEN` | токен Telegram-бота |
 | `BOT_PASSWORD` / `BOT_PASSWORD_MD5` | пароль для входа в бот; открытый пароль сохраняется как PBKDF2-SHA256, старый MD5 автоматически мигрирует после входа |
 | `SESSION_COOKIE` | cookie-сессия авторизованного аккаунта Starvell (как в браузере) |
 | `DEFAULT_LANGUAGE` | `ru` или `en` |
