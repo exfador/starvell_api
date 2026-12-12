@@ -1,21 +1,18 @@
-# Starvell Bot · Telegram-бот для продавцов Starvell
+![Starvell Bot](https://raw.githubusercontent.com/exfador/exfador/fdb1a880080dd2e3558e6246f057c2256d9ee6ba/assets/cxh-starvell_api.png)
 
-Управляйте заказами Starvell в Telegram. Из уведомления можно перейти к переписке, ответить покупателю или оформить возврат. Для повторяющихся действий есть автовыдача, поднятие лотов и плагины.
+# Заказы и чаты Starvell в Telegram
 
 **Установка**　[Windows](#установка-на-windows) · [Ubuntu и Debian](#установка-на-linux-ubuntu--debian) · [Docker](#docker)
 
-**Для разработчиков**　[Клиент Starvell API](api/) · [Telegram-бот](tg_bot_exfa/) · [Плагины](#плагины) · [Тесты](tests/)
+Покупатель написал в Starvell. Откройте уведомление в Telegram, ответьте текстом, фото или шаблоном. Бот отметит чат прочитанным. Из уведомления о продаже можно перейти к заказу и оформить возврат.
 
-Бот использует aiogram 3 и aiohttp. Данные пользователей хранятся локально в SQLite (`tg_bot_exfa/bot.sqlite3`).
+**Настройка**　[Конфигурация](#конфигурация) · [Плагины](#плагины) · [Поддержка](#контакты)
 
-## Контакты
+## Для разработчиков
 
-- **Разработчик**: [@exfador](https://t.me/exfador)
-- **Канал**: [@starvellapi](https://t.me/starvellapi)
-- **Чат сообщества**: [@community_starvell](https://t.me/community_starvell)
-- **Баги и вопросы**: пишите в [чат сообщества](https://t.me/community_starvell)
+[Клиент Starvell API](api/) получает данные площадки, а [бот на aiogram 3](tg_bot_exfa/) отвечает за диалоги. Данные пользователей хранятся в SQLite в файле `tg_bot_exfa/bot.sqlite3`.
 
----
+[Тесты](tests/) · [Зависимости](requirements.txt) · [Запуск бота](run_bot.py)
 
 ## Возможности
 
@@ -125,8 +122,6 @@ docker compose logs -f
 
 Пример защищённого systemd unit находится в `deploy/starvell-bot.service`; он хранит runtime-данные в `/var/lib/starvell-bot`.
 
-
-
 ## Плагины
 
 - Каталог по умолчанию: **`plugins/`** в корне проекта.
@@ -149,3 +144,7 @@ python -m scripts.live_smoke
 ## Ответственность
 
 Использование бота должно соответствовать правилам **Starvell** и **Telegram**. Автор и сообщество не несут ответственности за действия пользователей и возможные ограничения со стороны платформ.
+
+## Контакты
+
+[Чат поддержки](https://t.me/community_starvell) · [Новости проекта](https://t.me/starvellapi) · [Разработчик](https://t.me/exfador)
