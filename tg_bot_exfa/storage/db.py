@@ -27,7 +27,8 @@ class Database:
                     notify_bump INTEGER DEFAULT 1,
                     notify_chat INTEGER DEFAULT 1,
                     notify_orders INTEGER DEFAULT 1,
-                    authorized INTEGER DEFAULT 0
+                    authorized INTEGER DEFAULT 0,
+                    community_intro_completed INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )
@@ -38,6 +39,8 @@ class Database:
                 await db.execute("ALTER TABLE users ADD COLUMN notify_chat INTEGER DEFAULT 1")
             if "notify_orders" not in user_columns:
                 await db.execute("ALTER TABLE users ADD COLUMN notify_orders INTEGER DEFAULT 1")
+            if "community_intro_completed" not in user_columns:
+                await db.execute("ALTER TABLE users ADD COLUMN community_intro_completed INTEGER NOT NULL DEFAULT 0")
             await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS chat_last_notified (
@@ -70,6 +73,10 @@ class Database:
                     created_at INTEGER DEFAULT 0
                 )
                 """
+            )
+            await db.execute(
+                "CREATE TABLE IF NOT EXISTS order_plugin_dispatches ("
+                "order_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)"
             )
             await db.execute(
                 """
@@ -155,12 +162,12 @@ class Database:
         *,
         now: int | None = None,
     ) -> dict[str, int]:
-        """Bound durable event history without touching pending deliveries or inventory."""
 
         safe_days = max(30, min(3650, int(retention_days)))
         cutoff = int(time.time() if now is None else now) - safe_days * 86400
         deleted: dict[str, int] = {}
         statements = (
+            ("order_plugin_dispatches", "DELETE FROM order_plugin_dispatches WHERE created_at < ?", (cutoff,)),
             ("orders_notified", "DELETE FROM orders_notified WHERE created_at < ?", (cutoff,)),
             ("orders_status", "DELETE FROM orders_status WHERE updated_at < ?", (cutoff,)),
             ("digest_sent", "DELETE FROM digest_sent WHERE created_at < ?", (cutoff,)),
@@ -204,6 +211,17 @@ class Database:
                     await cur.close()
                 return dict(row)
 
+    async def complete_community_intro(self, user_id: int) -> bool:
+        async with self._lock:
+            async with aiosqlite.connect(self.path) as db:
+                cur = await db.execute(
+                    "UPDATE users SET community_intro_completed=1 "
+                    "WHERE user_id=? AND community_intro_completed=0",
+                    (user_id,),
+                )
+                await db.commit()
+                return cur.rowcount == 1
+
     async def set_language(self, user_id: int, language: str) -> None:
         async with self._lock:
             async with aiosqlite.connect(self.path) as db:
@@ -238,40 +256,30 @@ class Database:
                 await db.execute("UPDATE users SET authorized=? WHERE user_id=?", (1 if authorized else 0, user_id))
                 await db.commit()
 
+    async def revoke_authorized_users(self, except_user_id: int | None = None) -> list[int]:
+        async with self._lock:
+            async with aiosqlite.connect(self.path) as db:
+                await db.execute("BEGIN IMMEDIATE")
+                where = "authorized!=0 AND (? IS NULL OR user_id!=?)"
+                args = (except_user_id, except_user_id)
+                cur = await db.execute(f"SELECT user_id FROM users WHERE {where}", args)
+                ids = [row[0] for row in await cur.fetchall()]
+                await db.execute(f"UPDATE users SET authorized=0 WHERE {where}", args)
+                await db.commit()
+                return ids
+
     async def revoke_authorizations(self, except_user_id: int | None = None) -> int:
-        async with self._lock:
-            async with aiosqlite.connect(self.path) as db:
-                if except_user_id is None:
-                    cur = await db.execute("UPDATE users SET authorized=0 WHERE authorized!=0")
-                else:
-                    cur = await db.execute(
-                        "UPDATE users SET authorized=0 WHERE authorized!=0 AND user_id!=?",
-                        (except_user_id,),
-                    )
-                await db.commit()
-                return max(0, int(cur.rowcount))
+        return len(await self.revoke_authorized_users(except_user_id))
 
-    async def toggle_notify_auth(self, user_id: int) -> int:
+    async def claim_order_plugin_dispatch(self, order_id: str) -> bool:
         async with self._lock:
             async with aiosqlite.connect(self.path) as db:
-                cur = await db.execute("SELECT notify_auth FROM users WHERE user_id=?", (user_id,))
-                row = await cur.fetchone()
-                await cur.close()
-                val = 0 if (row and row[0]) else 1
-                await db.execute("UPDATE users SET notify_auth=? WHERE user_id=?", (val, user_id))
+                cur = await db.execute(
+                    "INSERT INTO order_plugin_dispatches(order_id, created_at) VALUES (?, ?) "
+                    "ON CONFLICT(order_id) DO NOTHING", (order_id, int(time.time())),
+                )
                 await db.commit()
-                return val
-
-    async def toggle_notify_bump(self, user_id: int) -> int:
-        async with self._lock:
-            async with aiosqlite.connect(self.path) as db:
-                cur = await db.execute("SELECT notify_bump FROM users WHERE user_id=?", (user_id,))
-                row = await cur.fetchone()
-                await cur.close()
-                val = 0 if (row and row[0]) else 1
-                await db.execute("UPDATE users SET notify_bump=? WHERE user_id=?", (val, user_id))
-                await db.commit()
-                return val
+                return cur.rowcount == 1
 
     async def toggle_notify_chat(self, user_id: int) -> int:
         async with self._lock:
@@ -515,11 +523,6 @@ class Database:
         product: str,
         quantity: int,
     ) -> dict[str, Any] | None:
-        """Atomically reserve exactly ``quantity`` codes for one order.
-
-        ``None`` means the product is not configured for autodelivery. An
-        insufficient result never creates a partial reservation.
-        """
         safe_order_id = str(order_id)
         safe_quantity = max(1, int(quantity))
         async with self._lock:
@@ -628,7 +631,6 @@ class Database:
                 await db.commit()
 
     async def mark_order_delivery_sent(self, order_id: str) -> int:
-        """Commit a successful website send and consume its reserved stock."""
         safe_order_id = str(order_id)
         async with self._lock:
             async with aiosqlite.connect(self.path) as db:

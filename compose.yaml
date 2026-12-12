@@ -6,6 +6,7 @@ services:
     environment:
       STARVELL_DATA_DIR: /data
       TZ: Europe/Moscow
+      STARVELL_API_KEY: ${STARVELL_API_KEY:-}
     volumes:
       - ./data:/data
     stdin_open: true

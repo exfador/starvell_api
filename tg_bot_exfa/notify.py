@@ -156,6 +156,12 @@ async def _deliver_notification(
     return delivered
 
 
+def _project_links(cfg, lang):
+    labels = ("Project author", "Channel", "Chat") if lang == "en" else ("Автор", "Канал", "Чат")
+    links = (cfg.author_username, cfg.channel_url, cfg.chat_url)
+    return "\n\n" + "\n".join(f"{label} · {html.escape(str(link))}" for label, link in zip(labels, links) if link)
+
+
 def _text_auth(success: bool, lang: str, user: dict | None = None) -> str:
     if not success:
         return tr.t(lang, "auth_fail")
@@ -163,14 +169,7 @@ def _text_auth(success: bool, lang: str, user: dict | None = None) -> str:
         base = tr.t(lang, "auth_success", id="-", username="-", balance="-", holded="-", rating="-")
         version_line = "\n" + tr.t(lang, "bot_version_line", version=VERSION)
         cfg = load_config()
-        tail = (
-            ("\n\nProject author " if lang == "en" else "\n\nСоздатель проекта ")
-            + str(cfg.author_username)
-            + ("\nTelegram channel " if lang == "en" else "\nТелеграмм канал ")
-            + str(cfg.channel_url)
-            + ("\nChannel chat: " if lang == "en" else "\nЧат канала: ")
-            + str(cfg.chat_url)
-        )
+        tail = _project_links(cfg, lang)
         return base + version_line + tail
     uid = user.get("id")
     uname = html.escape(str(user.get("username")))
@@ -188,14 +187,7 @@ def _text_auth(success: bool, lang: str, user: dict | None = None) -> str:
     )
     version_line = "\n" + tr.t(lang, "bot_version_line", version=VERSION)
     cfg = load_config()
-    tail = (
-        ("\n\nProject author " if lang == "en" else "\n\nСоздатель проекта ")
-        + str(cfg.author_username)
-        + ("\nTelegram channel " if lang == "en" else "\nТелеграмм канал ")
-        + str(cfg.channel_url)
-        + ("\nChannel chat: " if lang == "en" else "\nЧат канала: ")
-        + str(cfg.chat_url)
-    )
+    tail = _project_links(cfg, lang)
     return base + version_line + tail
 
 

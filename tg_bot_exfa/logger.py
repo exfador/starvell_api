@@ -8,7 +8,7 @@ from datetime import datetime
 from tg_bot_exfa.paths import CONFIG_PATH, LOGS_PATH
 
 _TELEGRAM_TOKEN = re.compile(r"(?<!\d)\d{6,12}:[A-Za-z0-9_-]{30,}(?![A-Za-z0-9_-])")
-_SECRET_KEYS = ("BOT_TOKEN", "SESSION_COOKIE", "BOT_PASSWORD")
+_SECRET_KEYS = ("BOT_TOKEN", "SESSION_COOKIE", "BOT_PASSWORD", "BOT_PASSWORD_MD5", "STARVELL_API_KEY")
 _MIN_SECRET_LENGTH = 8
 _SECRETS_TTL_SECONDS = 5.0
 _secrets_cache: tuple[float, list[str]] = (0.0, [])
@@ -107,7 +107,7 @@ def _supports_color() -> bool:
     if os.name != "nt":
         return True
     try:
-        import colorama 
+        import colorama
 
         colorama.just_fix_windows_console()
         return True
@@ -254,7 +254,7 @@ def setup_logging(level: int = logging.INFO) -> logging.Logger:
     except Exception:
         pass
 
-    banner = "EXFADOR STARVELL BOT started | author: t.me/exfador | channel: https://t.me/starvellapi"
+    banner = "Starvell Bot started"
     logging.getLogger("exfador").info(banner)
     return logger
 

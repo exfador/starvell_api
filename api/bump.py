@@ -8,7 +8,7 @@ def normalize_bump_response(status: int, content_type: str, text: str) -> dict:
     http_success = 200 <= status < 300
     if "application/json" not in content_type.lower():
         return {
-            "success": http_success,
+            "success": http_success and not (text or "").strip(),
             "status": status,
             "raw": (text or "")[:2000],
         }

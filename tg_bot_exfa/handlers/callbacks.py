@@ -419,6 +419,18 @@ async def _lang_of(user, cfg):
     return user.get("language") or cfg.default_language
 
 
+def _template_navigation(buttons, lang, view, page_index, total_pages):
+    nav = []
+    if page_index:
+        nav.append(InlineKeyboardButton(text=tr.t(lang, "btn_back"), callback_data=f"templates:{view}:{page_index}"))
+    if page_index + 1 < total_pages:
+        nav.append(InlineKeyboardButton(text=tr.t(lang, "btn_next_page"), callback_data=f"templates:{view}:{page_index + 2}"))
+    if nav:
+        buttons.append(nav)
+    label = "btn_to_templates" if page_index else "btn_back"
+    buttons.append([InlineKeyboardButton(text=tr.t(lang, label), callback_data="menu:templates")])
+
+
 async def _show_templates_list(callback: CallbackQuery, lang: str, page_index: int) -> tuple[int, int]:
     db = app.app_context.db
     total = await db.count_templates()
@@ -438,15 +450,7 @@ async def _show_templates_list(callback: CallbackQuery, lang: str, page_index: i
             lines.append(tr.t(lang, "templates_page", current=page_index + 1, total=total_pages))
     text = "\n".join(lines)
     buttons: list[list[InlineKeyboardButton]] = []
-    if total > 0 and total_pages > 1:
-        nav_row: list[InlineKeyboardButton] = []
-        if page_index > 0:
-            nav_row.append(InlineKeyboardButton(text=tr.t(lang, "btn_prev_page"), callback_data=f"templates:list:{page_index}"))
-        if page_index < total_pages - 1:
-            nav_row.append(InlineKeyboardButton(text=tr.t(lang, "btn_next_page"), callback_data=f"templates:list:{page_index + 2}"))
-        if nav_row:
-            buttons.append(nav_row)
-    buttons.append([InlineKeyboardButton(text=tr.t(lang, "btn_back"), callback_data="menu:templates")])
+    _template_navigation(buttons, lang, "list", page_index, total_pages)
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
     try:
         await callback.message.edit_text(text, reply_markup=markup)
@@ -467,6 +471,7 @@ async def open_stats(callback: CallbackQuery):
         await callback.answer()
     except Exception:
         pass
+    back = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=tr.t(lang, "btn_home"), callback_data="back:main")]])
     try:
         await callback.message.edit_text(tr.t(lang, "stats_loading"))
     except Exception:
@@ -476,14 +481,14 @@ async def open_stats(callback: CallbackQuery):
         session_cookie = session_cfg.get("SESSION_COOKIE", "")
         if not session_cookie:
             try:
-                await callback.message.edit_text(tr.t(lang, "session_change_failed", error="SESSION_COOKIE missing"))
+                await callback.message.edit_text(tr.t(lang, "session_change_failed", error="Starvell"), reply_markup=back)
             except Exception:
                 pass
             return
         orders = await _sells_for_stats(session_cookie)
     except Exception as exc:
         try:
-            await callback.message.edit_text(tr.t(lang, "reply_failed", error=str(exc)))
+            await callback.message.edit_text(tr.t(lang, "reply_failed", error=html.escape(str(exc))), reply_markup=back)
         except Exception:
             pass
         return
@@ -579,7 +584,7 @@ async def open_stats(callback: CallbackQuery):
     lines.append(tr.t(lang, "stats_summary_waiting", waiting=waiting_all))
 
     text = "\n".join(lines)
-    markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=tr.t(lang, "btn_back"), callback_data="back:main")]])
+    markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=tr.t(lang, "btn_home"), callback_data="back:main")]])
     try:
         await callback.message.edit_text(text, reply_markup=markup)
     except Exception as exc:
@@ -616,15 +621,7 @@ async def _show_templates_delete(callback: CallbackQuery, lang: str, page_index:
                     )
                 ]
             )
-    if total > 0 and total_pages > 1 and templates:
-        nav_row: list[InlineKeyboardButton] = []
-        if page_index > 0:
-            nav_row.append(InlineKeyboardButton(text=tr.t(lang, "btn_prev_page"), callback_data=f"templates:delete:{page_index}"))
-        if page_index < total_pages - 1:
-            nav_row.append(InlineKeyboardButton(text=tr.t(lang, "btn_next_page"), callback_data=f"templates:delete:{page_index + 2}"))
-        if nav_row:
-            buttons.append(nav_row)
-    buttons.append([InlineKeyboardButton(text=tr.t(lang, "btn_back"), callback_data="menu:templates")])
+    _template_navigation(buttons, lang, "delete", page_index, total_pages)
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
     try:
         await callback.message.edit_text(text, reply_markup=markup)
@@ -770,7 +767,7 @@ async def open_welcome(callback: CallbackQuery, state: FSMContext):
     cooldown = int(getattr(cfg, "welcome_cooldown_minutes", 1900) or 1900)
     lines = [tr.t(lang, "welcome_title")]
     lines.append(tr.t(lang, "welcome_status_on" if enabled else "welcome_status_off"))
-    lines.append(tr.t(lang, "welcome_current_text", text=text))
+    lines.append(tr.t(lang, "welcome_current_text", text=html.escape(text)))
     lines.append(tr.t(lang, "welcome_cooldown_line", minutes=cooldown))
     try:
         await callback.message.edit_text(
@@ -794,7 +791,7 @@ async def open_prefix(callback: CallbackQuery, state: FSMContext):
     lines = [tr.t(lang, "prefix_title")]
     try:
         if enabled:
-            lines.append(tr.t(lang, "prefix_current", text=str(getattr(cfg, "watermark_text", "")) or "-"))
+            lines.append(tr.t(lang, "prefix_current", text=html.escape(str(getattr(cfg, "watermark_text", "")) or "-")))
         else:
             lines.append(tr.t(lang, "prefix_off"))
     except Exception:
@@ -871,6 +868,9 @@ async def on_change_prefix(message: Message, state: FSMContext):
     data = await state.get_data()
     last_message_id = data.get("last_message_id") or message.message_id
     new_prefix = (message.text or "").strip()
+    if not new_prefix or len(new_prefix) > 100:
+        await message.answer("Введите от 1 до 100 символов." if lang == "ru" else "Enter 1 to 100 characters.")
+        return
     cfg.watermark_text = new_prefix
     save_config(cfg)
     await message.bot.edit_message_text(
@@ -904,13 +904,16 @@ async def on_change_welcome_text(message: Message, state: FSMContext):
             reply_markup=kb.cancel_custom(lambda k: tr.t(lang, k), "welcome:cancel").as_markup(),
         )
         return
+    if len(new_text) > 1000:
+        await message.answer("Максимум 1000 символов." if lang == "ru" else "Maximum 1000 characters.")
+        return
     cfg.welcome_text = new_text
     save_config(cfg)
     enabled = bool(getattr(cfg, "welcome_enabled", True))
     cooldown = int(getattr(cfg, "welcome_cooldown_minutes", 1900) or 1900)
     lines = [tr.t(lang, "welcome_title")]
     lines.append(tr.t(lang, "welcome_status_on" if enabled else "welcome_status_off"))
-    lines.append(tr.t(lang, "welcome_current_text", text=new_text))
+    lines.append(tr.t(lang, "welcome_current_text", text=html.escape(new_text)))
     lines.append(tr.t(lang, "welcome_cooldown_line", minutes=cooldown))
     await message.bot.edit_message_text(
         "\n".join(lines),
@@ -978,7 +981,7 @@ async def on_change_welcome_cooldown(message: Message, state: FSMContext):
     ) or "-"
     lines = [tr.t(lang, "welcome_title")]
     lines.append(tr.t(lang, "welcome_status_on" if enabled else "welcome_status_off"))
-    lines.append(tr.t(lang, "welcome_current_text", text=text))
+    lines.append(tr.t(lang, "welcome_current_text", text=html.escape(text)))
     lines.append(tr.t(lang, "welcome_cooldown_line", minutes=minutes))
     await message.bot.edit_message_text(
         "\n".join(lines),
@@ -1439,6 +1442,9 @@ async def ad_on_name(message: Message, state: FSMContext):
     user = await db.get_user(message.from_user.id)
     lang = await _lang_of(user, cfg)
     name = (message.text or "").strip()
+    if len(name) > 120:
+        await message.answer("Максимум 120 символов." if lang == "ru" else "Maximum 120 characters.")
+        return
     if not name:
         await message.answer(tr.t(lang, "ad_add_prompt_name"))
         return
@@ -1493,7 +1499,7 @@ async def ad_on_file(message: Message, state: FSMContext):
             ),
         )
         return
-    if buf.tell() > MAX_AUTODELIVERY_FILE_BYTES:
+    if buf.getbuffer().nbytes > MAX_AUTODELIVERY_FILE_BYTES:
         await message.answer("Файл слишком большой.")
         return
     try:
@@ -1505,9 +1511,10 @@ async def ad_on_file(message: Message, state: FSMContext):
     added = await db.add_autodelivery_items(name, values)
     if return_item_id:
         left = await db.count_autodelivery(name)
-        await state.update_data(ad_return_item_id=None)
+        await state.set_state(None)
+        await state.update_data(ad_return_item_id=None, ad_name=None)
         await message.bot.edit_message_text(
-            tr.t(lang, "ad_item_title", name=name, left=left),
+            tr.t(lang, "ad_item_title", name=html.escape(name), left=left),
             chat_id=message.chat.id,
             message_id=last_message_id,
             reply_markup=kb.ad_item(lambda k: tr.t(lang, k), return_item_id).as_markup(),
@@ -1515,7 +1522,7 @@ async def ad_on_file(message: Message, state: FSMContext):
     else:
         await state.clear()
         await message.bot.edit_message_text(
-            tr.t(lang, "ad_added_result", count=added, name=name),
+            tr.t(lang, "ad_added_result", count=added, name=html.escape(name)),
             chat_id=message.chat.id,
             message_id=last_message_id,
             reply_markup=kb.ad_menu(lambda k: tr.t(lang, k)).as_markup(),
@@ -1528,6 +1535,7 @@ async def ad_list(callback: CallbackQuery, state: FSMContext):
     user = await db.get_user(callback.from_user.id)
     lang = await _lang_of(user, cfg)
     items = await db.list_autodelivery_products()
+    await state.clear()
     mapping: dict[str, str] = {}
     buttons: list[tuple[str, str]] = []
     for idx, (name, cnt) in enumerate(items, start=1):
@@ -1559,7 +1567,8 @@ async def ad_item(callback: CallbackQuery, state: FSMContext):
         await ad_list(callback, state)
         return
     left = await db.count_autodelivery(name)
-    text = tr.t(lang, "ad_item_title", name=name, left=left)
+    await state.set_state(None)
+    text = tr.t(lang, "ad_item_title", name=html.escape(name), left=left)
     try:
         await callback.message.edit_text(text, reply_markup=kb.ad_item(lambda k: tr.t(lang, k), item_id).as_markup())
     except Exception as exc:
@@ -1608,7 +1617,7 @@ async def ad_del_confirm(callback: CallbackQuery, state: FSMContext):
         await ad_list(callback, state)
         return
     left = await db.count_autodelivery(name)
-    text = tr.t(lang, "ad_delete_confirm", name=name, left=left)
+    text = tr.t(lang, "ad_delete_confirm", name=html.escape(name), left=left)
     try:
         await callback.message.edit_text(text, reply_markup=kb.ad_delete_confirm(lambda k: tr.t(lang, k), item_id).as_markup())
     except Exception as exc:
@@ -1633,7 +1642,7 @@ async def ad_del_yes(callback: CallbackQuery, state: FSMContext):
     deleted = await db.delete_autodelivery_product(name)
     try:
         await callback.message.edit_text(
-            tr.t(lang, "ad_deleted", deleted=deleted, name=name),
+            tr.t(lang, "ad_deleted", deleted=deleted, name=html.escape(name)),
             reply_markup=kb.ad_list(lambda k: tr.t(lang, k), []).as_markup(),
         )
     except Exception as exc:
@@ -1652,6 +1661,7 @@ async def open_info(callback: CallbackQuery):
     user = await db.get_user(callback.from_user.id)
     lang = await _lang_of(user, cfg_global)
 
+    await callback.answer()
     start = time.perf_counter()
     try:
         await callback.message.bot.get_me()
@@ -1709,7 +1719,7 @@ async def open_info(callback: CallbackQuery):
         return total
 
     root = Path(__file__).resolve().parents[2]
-    size_bytes = _calc_project_size_bytes(root)
+    size_bytes = await asyncio.to_thread(_calc_project_size_bytes, root)
     size_mb = max(0.0, size_bytes / (1024 * 1024))
 
     try:
@@ -1750,7 +1760,6 @@ async def open_info(callback: CallbackQuery):
         )
     except Exception as exc:
         log.warning("info_menu_edit_failed user_id=%s error=%s", callback.from_user.id, exc)
-    await callback.answer()
     log.debug("info_menu_open user_id=%s", callback.from_user.id)
 
 
@@ -1811,6 +1820,7 @@ async def show_templates_list(callback: CallbackQuery):
 
 
 @router.callback_query(F.data.startswith("templates:delete_item:"))
+@router.callback_query(F.data.startswith("templates:confirm:"))
 async def delete_template_item(callback: CallbackQuery):
     parts = callback.data.split(":")
     if len(parts) < 4:
@@ -1829,6 +1839,23 @@ async def delete_template_item(callback: CallbackQuery):
     cfg = app.app_context.config
     user = await db.get_user(callback.from_user.id)
     lang = await _lang_of(user, cfg)
+    if parts[1] == "delete_item":
+        template = await db.get_template(template_id)
+        if not template:
+            await callback.answer(tr.t(lang, "templates_delete_not_found"), show_alert=True)
+            return
+        preview = html.escape(template["content"][:250])
+        buttons = [[
+            InlineKeyboardButton(text=tr.t(lang, "btn_cancel"), callback_data=f"templates:delete:{page_index + 1}"),
+            InlineKeyboardButton(text=tr.t(lang, "btn_templates_delete"),
+                                 callback_data=f"templates:confirm:{template_id}:{page_index + 1}", style="danger"),
+        ]]
+        await callback.answer()
+        await callback.message.edit_text(
+            tr.t(lang, "templates_confirm", preview=preview),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
+        )
+        return
     deleted = await db.delete_template(template_id)
     if deleted:
         await callback.answer(tr.t(lang, "templates_delete_success"))
@@ -2277,7 +2304,7 @@ async def handle_chat_reply_photo(message: Message, state: FSMContext):
     except Exception as exc:
         await message.answer(tr.t(lang, "reply_failed", error=str(exc)))
         return
-    if buf.tell() > MAX_CHAT_IMAGE_BYTES:
+    if buf.getbuffer().nbytes > MAX_CHAT_IMAGE_BYTES:
         await message.answer(tr.t(lang, "reply_failed", error="image is too large"))
         return
     caption = message.caption or None
@@ -2297,7 +2324,7 @@ async def handle_chat_reply_photo(message: Message, state: FSMContext):
     )
     if success:
         if error:
-            await message.answer(tr.t(lang, "reply_image_caption_failed", error=str(error)))
+            await message.answer(tr.t(lang, "reply_image_caption_failed", error=html.escape(str(error))))
         else:
             await message.answer(tr.t(lang, "reply_sent"))
         log.info("chat_reply_image_sent user_id=%s chat_id=%s", message.from_user.id, sent_chat_id)
@@ -2334,7 +2361,7 @@ async def handle_chat_reply_document(message: Message, state: FSMContext):
     except Exception as exc:
         await message.answer(tr.t(lang, "reply_failed", error=str(exc)))
         return
-    if buf.tell() > MAX_CHAT_IMAGE_BYTES:
+    if buf.getbuffer().nbytes > MAX_CHAT_IMAGE_BYTES:
         await message.answer(tr.t(lang, "reply_failed", error="image is too large"))
         return
     caption = message.caption or None
@@ -2354,7 +2381,10 @@ async def handle_chat_reply_document(message: Message, state: FSMContext):
         user_id=message.from_user.id,
     )
     if success:
-        await message.answer(tr.t(lang, "reply_sent"))
+        if error:
+            await message.answer(tr.t(lang, "reply_image_caption_failed", error=html.escape(str(error))))
+        else:
+            await message.answer(tr.t(lang, "reply_sent"))
         log.info("chat_reply_image_sent user_id=%s chat_id=%s", message.from_user.id, sent_chat_id)
     else:
         await message.answer(tr.t(lang, "reply_failed", error=str(error)))

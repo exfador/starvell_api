@@ -28,9 +28,9 @@ class BotConfig:
         self.password_md5 = password_md5
         self.default_language = default_language
         self.path = path
-        self.author_username = author_username or "@exfador"
-        self.channel_url = channel_url or "https://t.me/starvellapi"
-        self.chat_url = chat_url or "https://t.me/community_starvell"
+        self.author_username = author_username or ""
+        self.channel_url = channel_url or "https://t.me/coxerhub"
+        self.chat_url = chat_url or "https://t.me/coxerhub_ch"
         self.debug = bool(debug)
         self.watermark_on = bool(watermark_on)
         self.watermark_text = watermark_text or "[CXH BOT]"
@@ -141,9 +141,9 @@ def load_config() -> BotConfig:
         if plain:
             password_md5 = hash_password(plain)
     default_language = data.get("DEFAULT_LANGUAGE", "ru")
-    author_username = os.getenv("AUTHOR_USERNAME") or data.get("AUTHOR_USERNAME") or "@exfador"
-    channel_url = os.getenv("CHANNEL_URL") or data.get("CHANNEL_URL") or "https://t.me/starvellapi"
-    chat_url = os.getenv("CHAT_URL") or data.get("CHAT_URL") or "https://t.me/community_starvell"
+    author_username = os.getenv("AUTHOR_USERNAME") or data.get("AUTHOR_USERNAME") or ""
+    channel_url = os.getenv("CHANNEL_URL") or data.get("CHANNEL_URL") or "https://t.me/coxerhub"
+    chat_url = os.getenv("CHAT_URL") or data.get("CHAT_URL") or "https://t.me/coxerhub_ch"
     debug = bool(data.get("DEBUG", True))
     watermark_on = bool(data.get("WATERMARK_ON", True))
     watermark_text = str(data.get("WATERMARK_TEXT") or "[CXH BOT]")
@@ -183,9 +183,10 @@ def save_config(cfg: BotConfig) -> None:
                 data = json.load(f) or {}
         except Exception:
             data = {}
+    if not os.getenv("BOT_TOKEN"):
+        data["BOT_TOKEN"] = cfg.token
     data.update(
         {
-            "BOT_TOKEN": cfg.token,
             "BOT_PASSWORD_MD5": cfg.password_md5,
             "DEFAULT_LANGUAGE": cfg.default_language or "ru",
             "DEBUG": bool(cfg.debug),

@@ -1,11 +1,12 @@
 import asyncio
 import time
-from aiogram import Router, F
+from aiogram import BaseMiddleware, Router, F
+from aiogram.exceptions import TelegramBadRequest
 import logging
 from aiogram.filters import CommandStart, Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 import tg_bot_exfa.app as app
@@ -40,34 +41,69 @@ async def _reset_dialogs(state: FSMContext, user_ids: list[int]) -> None:
         await state.storage.set_data(key, {})
 
 
+class CommunityIntroMiddleware(BaseMiddleware):
+
+    async def __call__(self, handler, event, data):
+        callback = isinstance(event, CallbackQuery)
+        message = event.message if callback else event
+        if not isinstance(message, Message) or message.chat.type != "private" or not event.from_user:
+            return await handler(event, data)
+        uid = event.from_user.id
+        db = app.app_context.db
+        user = await db.get_user(uid)
+        lang = user.get("language") or app.app_context.config.default_language
+        if callback and event.data == "community:continue":
+            if not await db.complete_community_intro(uid):
+                await event.answer(tr.t(lang, "community_done"))
+                return
+            await event.answer()
+            await _show_start(message, data["state"], user, edit=True)
+            return
+        if user["community_intro_completed"]:
+            return await handler(event, data)
+        if callback:
+            await event.answer()
+        await message.answer(
+            tr.t(lang, "community_intro"),
+            reply_markup=kb.community_intro(lambda k: tr.t(lang, k)).as_markup(),
+        )
+
+
+async def _show_start(message: Message, state: FSMContext, user: dict, *, edit: bool = False):
+    lang = user.get("language") or app.app_context.config.default_language
+    await state.clear()
+    markup = None
+    if user.get("blocked_until", 0) > int(time.time()):
+        key = "start_blocked"
+    elif not user.get("authorized"):
+        key = "enter_password"
+        await state.set_state(StartFlow.waiting_password)
+    elif not user.get("language"):
+        key = "choose_language"
+        await state.set_state(StartFlow.choosing_language)
+        markup = kb.language(lambda k: tr.t(lang, k)).as_markup()
+    else:
+        key = "main_menu"
+        markup = kb.main_menu(lambda k: tr.t(lang, k)).as_markup()
+
+    text = tr.t(lang, key)
+    if edit:
+        try:
+            await message.edit_text(text, reply_markup=markup)
+            message_id = message.message_id
+        except TelegramBadRequest:
+            edit = False
+    if not edit:
+        sent = await message.answer(text, reply_markup=markup)
+        message_id = sent.message_id
+    if key in ("enter_password", "choose_language"):
+        await state.update_data(last_message_id=message_id)
+
+
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
-    db = app.app_context.db
-    cfg = app.app_context.config
-    user = await db.get_user(message.from_user.id)
-    now = int(time.time())
-    lang = user.get("language") or cfg.default_language
-    if user.get("blocked_until", 0) > now:
-        m = await message.answer(tr.t(lang, "start_blocked"))
-        await state.update_data(last_message_id=m.message_id)
-        log.debug(f"/start blocked user_id={message.from_user.id}")
-        return
-    if user.get("authorized"):
-        if not user.get("language"):
-            await state.set_state(StartFlow.choosing_language)
-            m = await message.answer(tr.t(lang, "choose_language"), reply_markup=kb.language_with_back(lambda k: tr.t(lang, k)).as_markup())
-            await state.update_data(last_message_id=m.message_id)
-        else:
-            await state.clear()
-            await message.answer(tr.t(lang, "main_menu"), reply_markup=kb.main_menu(lambda k: tr.t(lang, k)).as_markup())
-        log.debug(f"/start authorized user_id={message.from_user.id}")
-        return
-    await state.set_state(StartFlow.waiting_password)
-    m = await message.answer(tr.t(lang, "enter_password"))
-    await state.update_data(last_message_id=m.message_id)
-    log.debug(f"/start ask_password user_id={message.from_user.id}")
-
-
+    user = await app.app_context.db.get_user(message.from_user.id)
+    await _show_start(message, state, user)
 
 
 @router.message(Command("restart"))
@@ -120,7 +156,7 @@ async def on_password(message: Message, state: FSMContext):
             tr.t(lang, "choose_language"),
             chat_id=message.chat.id,
             message_id=last_message_id,
-            reply_markup=kb.language_with_back(lambda k: tr.t(lang, k)).as_markup(),
+            reply_markup=kb.language(lambda k: tr.t(lang, k)).as_markup(),
         )
         log.info(f"password_ok user_id={message.from_user.id}")
         return

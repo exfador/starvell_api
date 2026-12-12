@@ -4,15 +4,16 @@
 
 **Установка**　[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-windows-2c0a.svg" alt="Windows" align="middle">](#установка-на-windows) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-ubuntu-i-debian-99ff.svg" alt="Ubuntu и Debian" align="middle">](#установка-на-linux-ubuntu--debian) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-docker-2bbd.svg" alt="Docker" align="middle">](#docker)
 
-Покупатель написал в Starvell. Откройте уведомление в Telegram, ответьте текстом, фото или шаблоном. Бот отметит чат прочитанным. Из уведомления о продаже можно перейти к заказу и оформить возврат.
+Бот показывает продажи, чаты, отзывы и статистику Starvell в Telegram. Для просмотра данных подключите Seller API. Для работы с заказами и ответов покупателям доступен отдельный режим сессии.
 
 **Настройка**　[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-konfiguratsiya-9656.svg" alt="Конфигурация" align="middle">](#конфигурация) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-plaginy-d849.svg" alt="Плагины" align="middle">](#плагины) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-podderzhka-79a6.svg" alt="Поддержка" align="middle">](#контакты)
 
-## Что изменилось в [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-versii-1-4-9eab.svg" alt="версии 1.4" align="middle">](https://github.com/exfador/starvell_api/releases/tag/1.4)
+## Что изменилось в [версии 1.5](https://github.com/exfador/starvell_api/releases/tag/1.5)
 
-- **Чаты.** При первом запуске бот показывает непрочитанные сообщения. Новые события приходят через Socket.IO, а периодический опрос остаётся на случай разрыва связи.
-- **Лоты.** Бот учитывает паузу, которую назначает Starvell, и присылает одно уведомление за цикл поднятия.
-- **Выдача.** Если товара не хватает, владелец получает предупреждение. После пополнения запаса бот повторяет попытку.
+- **Seller API.** Бот проверяет продажи и чаты каждые 45 секунд. Из списка можно открыть конкретный чат на Starvell. Доступны профиль, баланс, отзывы и статистика продаж.
+- **Меню.** На первом экране восемь кнопок. «Назад» возвращает на предыдущий этап, а «Главное меню» открывает начальный экран. Бот запоминает, что пользователь прошёл приветствие.
+- **Оформление.** Цветные кнопки и анимированные эмодзи доступны и получателям без Premium. Если Telegram отклоняет кастомные эмодзи, бот использует обычные.
+- **Плагины и шаблоны.** Удаление требует подтверждения. Каталог плагинов открывается на [CoxerHub](https://coxerhub.com/).
 
 ## Для разработчиков
 
@@ -21,6 +22,10 @@
 [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-testy-cc16.svg" alt="Тесты" align="middle">](tests/) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-zavisimosti-0502.svg" alt="Зависимости" align="middle">](requirements.txt) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-zapusk-bota-f6ce.svg" alt="Запуск бота" align="middle">](run_bot.py)
 
 ## Возможности
+
+**Режим Seller API** включается при заданной переменной окружения `STARVELL_API_KEY`. Встроенные функции только читают данные. Бот не отправляет сообщения покупателям, не меняет заказы и не выполняет автовыдачу. Ключ в Telegram вводить не нужно.
+
+**Режим сессии** используется без ключа Seller API. Ниже перечислены функции этого режима.
 
 - **Автобамп** — подъём объявлений по расписанию мониторинга
 - **Заказы** — уведомления о новых продажах, открытие заказа в браузере, **возврат средств** из Telegram
@@ -71,12 +76,14 @@
 | `WELCOME_*` | приветствие: вкл/выкл, текст, кулдаун в минутах |
 | `CHAT_POLL_INTERVAL`, `ORDERS_POLL_INTERVAL` | интервалы опроса чатов и заказов в секундах (по умолчанию 5 и 10) |
 | `BUMP_INTERVAL` | наибольшая пауза между поднятиями лотов в секундах (по умолчанию 1800, от 300 до 86400); если Starvell сообщает кулдаун, следующее поднятие выполняется сразу после его окончания |
-| `REMOTE_ANNOUNCEMENTS_ENABLED` | объявления автора из GitHub Gist; по умолчанию выключены, включаются значением `true` без перезапуска |
+| `REMOTE_ANNOUNCEMENTS_ENABLED` | объявления из GitHub Gist, по умолчанию выключены. Задайте `ANNOUNCEMENTS_GIST_ID` и `ANNOUNCEMENTS_OWNER_ID` в окружении и включите настройку |
 | `REALTIME_ENABLED` | подключение к событиям Starvell по socket.io (по умолчанию `true`) |
 | `REALTIME_POLL_INTERVAL` | интервал страховочного опроса в секундах, пока события приходят (по умолчанию 30); до первого события опрос идёт с обычными интервалами |
 | `AUTO_READ_CHATS` | отмечать чат прочитанным на Starvell сразу после доставки уведомления (по умолчанию `false`) |
 
-Переменные окружения (перекрывают JSON при наличии): `BOT_TOKEN`, `BOT_PASSWORD`, `BOT_PASSWORD_MD5`, `AUTHOR_USERNAME`, `CHANNEL_URL`, `CHAT_URL`, `SESSION_COOKIE`.
+Переменные окружения для настройки бота — `BOT_TOKEN`, `BOT_PASSWORD`, `BOT_PASSWORD_MD5`, `AUTHOR_USERNAME`, `CHANNEL_URL`, `CHAT_URL`, `SESSION_COOKIE`.
+
+Для режима чтения задайте `STARVELL_API_KEY` в окружении процесса до запуска. Docker Compose подхватывает ключ из окружения или локального файла `.env`. При обновлении сохраните резервную копию настроек и базы. Вводить куки в режиме чтения не требуется.
 
 Бот запускается в одном экземпляре: второй процесс с теми же данными завершится сообщением `Bot is already running` (блокировка `bot.lock` в каталоге данных). Токен бота, сессия Starvell и пароль маскируются в консоли и в архиве `/logs`.
 
@@ -93,7 +100,7 @@
 
 3. Запуск: **`start_bot.bat`** (в корне проекта выполняется `python run_bot.py`).
 
-4. При первом запуске введите токен Telegram и пароль бота, при необходимости укажите данные входа Starvell, выберите язык. Дальнейшие правки сессии, пароля и токена доступны из меню бота (**Настройки**).
+4. При первом запуске введите токен Telegram и пароль бота, при необходимости укажите данные входа Starvell, выберите язык. В разделе **Настройки** можно изменить пароль. В режиме сессии также доступны настройки сессии и токена.
 
 ---
 
@@ -121,7 +128,7 @@ chmod +x setup_starvell.sh
 
 ```bash
 mkdir -p data
-docker compose run --rm starvell-bot  # первичная настройка
+docker compose run --rm starvell-bot
 docker compose up -d --build
 docker compose logs -f
 ```
@@ -153,4 +160,4 @@ python -m scripts.live_smoke
 
 ## Контакты
 
-[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-chat-podderzhki-091e.svg" alt="Чат поддержки" align="middle">](https://t.me/community_starvell) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-novosti-proekta-59be.svg" alt="Новости проекта" align="middle">](https://t.me/starvellapi) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-razrabotchik-ab20.svg" alt="Разработчик" align="middle">](https://t.me/exfador)
+[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-chat-podderzhki-091e.svg" alt="Чат поддержки" align="middle">](https://t.me/coxerhub_ch) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-novosti-proekta-59be.svg" alt="Новости проекта" align="middle">](https://t.me/coxerhub)

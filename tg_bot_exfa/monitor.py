@@ -2,6 +2,7 @@ import asyncio
 import json
 import hashlib
 import math
+import re
 from typing import Any
 import logging
 import time
@@ -38,6 +39,7 @@ DEFAULT_BUMP_INTERVAL = 1800
 DEFAULT_REALTIME_POLL_INTERVAL = 30
 REALTIME_DEBOUNCE_SECONDS = 0.5
 CHAT_SCAN_MAX_PAGES = 4
+CHAT_BACKLOG_MAX_PAGES = 40
 
 
 class AutodeliveryPending(RuntimeError):
@@ -246,6 +248,13 @@ async def _remote_poll_loop(interval: float = 120) -> None:
     interval = _safe_interval(interval, 120, minimum=30)
     _last_rev: str | None = None
 
+    gist_id = os.getenv("ANNOUNCEMENTS_GIST_ID", "").strip()
+    owner = os.getenv("ANNOUNCEMENTS_OWNER_ID", "").strip()
+    if not re.fullmatch(r"[a-fA-F0-9]{5,64}", gist_id) or not re.fullmatch(r"[0-9]{1,15}", owner):
+        return
+    owner_id = int(owner)
+    gist_url = f"https://api.github.com/gists/{gist_id}"
+
     def _safe_first_file(obj: dict[str, Any]) -> dict[str, Any] | None:
         files = (obj or {}).get("files") or {}
         if not isinstance(files, dict) or not files:
@@ -270,13 +279,15 @@ async def _remote_poll_loop(interval: float = 120) -> None:
         try:
             throttle_sync()
             resp = requests.get(
-                "https://api.github.com/gists/89e52dbb3ca81aee82b6a3d8b51b55e2",
+                gist_url,
                 headers=headers,
                 timeout=10,
             )
             if resp.status_code != 200:
                 return None
             data = resp.json() or {}
+            if (data.get("owner") or {}).get("id") != owner_id:
+                return None
             file_meta = _safe_first_file(data)
             if not isinstance(file_meta, dict):
                 return None
@@ -310,7 +321,7 @@ async def _remote_poll_loop(interval: float = 120) -> None:
         try:
             throttle_sync()
             resp = requests.get(
-                "https://api.github.com/gists/89e52dbb3ca81aee82b6a3d8b51b55e2/comments",
+                gist_url + "/comments",
                 headers=headers,
                 timeout=10,
             )
@@ -334,7 +345,7 @@ async def _remote_poll_loop(interval: float = 120) -> None:
                 assoc = str(c.get("author_association") or "").strip().upper()
                 if assoc != "OWNER":
                     continue
-                if uid != 71018041:
+                if uid != owner_id:
                     continue
                 body = str(c.get("body") or "").strip()
                 if not body:
@@ -603,7 +614,8 @@ async def _scan_new_messages(
 ) -> list[dict]:
     messages: list[dict] = []
     before_id = None
-    for _ in range(CHAT_SCAN_MAX_PAGES):
+    visited = set()
+    for page_number in range(CHAT_BACKLOG_MAX_PAGES):
         page = await fetch_chat_messages_page(
             session_cookie,
             chat_id,
@@ -620,6 +632,13 @@ async def _scan_new_messages(
         if not page["has_more_before"]:
             break
         before_id = page["next_cursor"]
+        if not before_id:
+            return []
+        if before_id in visited and page_number + 1 >= CHAT_SCAN_MAX_PAGES:
+            return []
+        visited.add(before_id)
+    else:
+        return []
     return messages
 
 
@@ -732,10 +751,10 @@ async def _check_chats(
             if processed_for_chat is not None:
                 _remember_seen(processed_for_chat, msg_id)
             continue
-        scan_succeeded = False
         try:
             messages = await _scan_new_messages(session_cookie, chat_id, interlocutor_id, stored, unread)
-            scan_succeeded = True
+            if not messages:
+                continue
             new_items: list[dict] = []
             for msg in messages:
                 if not isinstance(msg, dict):
@@ -780,33 +799,7 @@ async def _check_chats(
             to_notify = list(reversed(new_items))
         except Exception as exc:
             logging.getLogger("exfador.monitor").warning(f"chat_messages_fetch_failed chat_id={chat_id} error={exc}")
-            fb_author_id = last_message.get("authorId")
-            if fb_author_id is None:
-                fb_author_data = last_message.get("author") or {}
-                fb_author_id = fb_author_data.get("id")
-            fb_author_norm = _normalize_id(fb_author_id)
-            if metadata.get("isAuto"):
-                to_notify = []
-            elif fb_author_norm and user_id_norm and fb_author_norm == user_id_norm:
-                to_notify = []
-            else:
-                content = (last_message.get("content") or "").strip()
-                image_url = None
-                try:
-                    lm_images = (last_message.get("images") or [])
-                    if isinstance(lm_images, list) and lm_images:
-                        for im in lm_images:
-                            if isinstance(im, dict):
-                                image_url = _image_preview_url(im)
-                                if image_url:
-                                    break
-                except Exception:
-                    image_url = None
-                if content or image_url:
-                    skip_plugins = fb_author_norm is None
-                    to_notify = [{"id": msg_id, "text": content or "📷 Фото", "image_url": image_url, "author_id": fb_author_norm, "_skip_plugins": skip_plugins}]
-                else:
-                    to_notify = []
+            continue
         last_author_id = last_message.get("authorId")
         if last_author_id is None:
             last_author_data = last_message.get("author") or {}
@@ -824,15 +817,6 @@ async def _check_chats(
                     safe_username = pun or safe_username
                     break
         if (
-            stored is None
-            and not metadata.get("isAuto")
-            and not to_notify
-            and (user_id_norm is None or last_author_id_norm != user_id_norm)
-        ):
-            content = (last_message.get("content") or "").strip()
-            if content:
-                to_notify = [{"id": msg_id, "text": content, "author_id": last_author_id_norm}]
-        if (
             not metadata.get("isAuto")
             and not to_notify
             and stored != msg_id
@@ -843,7 +827,7 @@ async def _check_chats(
                 to_notify = [{"id": msg_id, "text": content, "author_id": last_author_id_norm}]
 
         if not to_notify:
-            if scan_succeeded and stored != msg_id:
+            if stored != msg_id:
                 await db.set_last_notified_message(chat_id, msg_id)
             if processed_for_chat is not None:
                 _remember_seen(processed_for_chat, msg_id)
@@ -857,6 +841,7 @@ async def _check_chats(
                 last_user_ts = None
 
         all_processed = True
+        auto_read_for_chat = auto_read_chats
         for item in to_notify:
             mid = item.get("id") if isinstance(item, dict) else None
             if mid is not None:
@@ -909,13 +894,15 @@ async def _check_chats(
                             )
 
                 try:
-                    await send_chat_notification(
+                    sent_count = await send_chat_notification(
                         safe_username,
                         safe_text,
                         chat_id,
                         image_url=image_url,
                         event_id=mid,
                     )
+                    if sent_count == 0:
+                        auto_read_for_chat = False
                 except Exception as exc_notify:
                     logging.getLogger("exfador.monitor").warning(
                         f"chat_notify_failed chat_id={chat_id} msg_id={mid} error={exc_notify}"
@@ -944,10 +931,10 @@ async def _check_chats(
                 all_processed = False
                 break
 
-        if all_processed and scan_succeeded and stored != msg_id:
+        if all_processed and stored != msg_id:
             await db.set_last_notified_message(chat_id, msg_id)
 
-        if all_processed and auto_read_chats:
+        if all_processed and auto_read_for_chat:
             try:
                 await mark_chat_read(session_cookie, chat_id)
             except Exception as exc:
@@ -1179,7 +1166,7 @@ async def _check_orders_once(session_cookie: str, db) -> None:
                 game = (offer.get("game") or {}).get("name") or "-"
                 category = (offer.get("category") or {}).get("name") or "-"
                 logging.getLogger("exfador.pretty.order").info(
-                    f"🛒 Новый заказ {order_id} | {buyer} | {game} / {category} | {total_price} ₽"
+                    f"🛒 Новый заказ {order_id} | {buyer} | {game} / {category} | {int(total_price) / 100:.2f} ₽"
                 )
             except Exception:
                 pass

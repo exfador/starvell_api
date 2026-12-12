@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from types import ModuleType
 from typing import Any
 import logging
-import re
+import ast
 import sys
 
 
@@ -113,20 +113,36 @@ class PluginManager:
 		spec.loader.exec_module(module)
 		return module
 
+	@staticmethod
+	def _extract_meta_ast(text: str) -> dict[str, str]:
+		fields = {"NAME", "UUID", "VERSION", "DESCRIPTION", "CREDITS"}
+		info, constants = {}, {}
+		for stmt in ast.parse(text).body:
+			if not isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+				continue
+			targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+			for target in targets:
+				if not isinstance(target, ast.Name):
+					continue
+				value = stmt.value
+				if target.id == "INFO" and isinstance(value, ast.Dict):
+					for key, item in zip(value.keys, value.values):
+						if isinstance(key, ast.Constant) and isinstance(item, ast.Constant):
+							field = str(key.value).upper()
+							if field in fields and isinstance(item.value, str):
+								info[field] = item.value.strip()
+				elif target.id in fields and isinstance(value, ast.Constant) and isinstance(value.value, str):
+					constants[target.id] = value.value.strip()
+		return info | constants
+
 	def _extract_meta_text(self, file_path: str) -> dict[str, str]:
-		try:
-			with open(file_path, "r", encoding="utf-8") as f:
-				text = f.read(10000)
-		except Exception:
+		if not file_path.endswith(".py"):
 			return {}
-		pat = re.compile(r'^\s*(NAME|UUID|VERSION|DESCRIPTION|CREDITS)\s*=\s*[\'"](.+?)[\'"]\s*$', re.MULTILINE)
-		data: dict[str, str] = {}
-		for m in pat.finditer(text):
-			k = m.group(1)
-			v = m.group(2)
-			if k and v:
-				data[k] = v
-		return data
+		try:
+			with open(file_path, "r", encoding="utf-8-sig") as f:
+				return self._extract_meta_ast(f.read())
+		except (OSError, SyntaxError, UnicodeError, ValueError):
+			return {}
 
 	def _validate_module(self, module: ModuleType) -> tuple[str, str, str, str, str | None]:
 		name = getattr(module, "NAME", None)

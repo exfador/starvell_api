@@ -8,10 +8,11 @@ from aiogram import Router, F
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, CallbackQuery, LinkPreviewOptions
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.utils.callback_answer import CallbackAnswerMiddleware
 
 import tg_bot_exfa.app as app
 from tg_bot_exfa.exf_langue.strings import Translations
-from tg_bot_exfa.keyboards.menus import Keyboards
+from tg_bot_exfa.keyboards.menus import Keyboards, PLUGIN_SHOP
 from tg_bot_exfa.states.plugins import PluginsFlow
 from tg_bot_exfa.commands import sync_bot_commands
 from tg_bot_exfa.plugins import PluginContext
@@ -21,9 +22,22 @@ from tg_bot_exfa.paths import PLUGINS_PATH
 
 router = Router()
 protect_router(router)
+router.callback_query.middleware(CallbackAnswerMiddleware(pre=True))
 tr = Translations()
 kb = Keyboards()
 MAX_PLUGIN_BYTES = 1_000_000
+PAGE_SIZE = 8
+
+
+def _ordered_plugins(pm):
+	return sorted(pm.plugins.values(), key=lambda m: (m.name or "").lower())
+
+
+def _plugin_page(pm, uuid):
+	for index, meta in enumerate(_ordered_plugins(pm)):
+		if meta is pm.plugins.get(uuid):
+			return index // PAGE_SIZE + 1
+	return 1
 
 
 @router.callback_query(F.data == "menu:plugins")
@@ -35,15 +49,19 @@ async def open_plugins_menu(callback: CallbackQuery, state: FSMContext):
 	await callback.message.edit_text(tr.t(lang, "plugins_title"), reply_markup=kb.plugins_menu(lambda k: tr.t(lang, k)).as_markup())
 
 
-@router.callback_query(F.data == "plugins:add")
+@router.callback_query(F.data.in_({"plugins:add", "plugins:add:list"}))
 async def start_add_plugin(callback: CallbackQuery, state: FSMContext):
 	cfg = app.app_context.config
 	user = await app.app_context.db.get_user(callback.from_user.id)
 	lang = user.get("language") or cfg.default_language
 	await state.set_state(PluginsFlow.waiting_upload)
-	await state.update_data(last_message_id=callback.message.message_id, last_chat_id=callback.message.chat.id)
+	parent = "plugins:list" if callback.data == "plugins:add:list" else "menu:plugins"
+	await state.update_data(last_message_id=callback.message.message_id, last_chat_id=callback.message.chat.id,
+	                        plugin_parent=parent)
 	builder = InlineKeyboardBuilder()
-	builder.button(text=tr.t(lang, "btn_cancel"), callback_data="plugins:cancel")
+	builder.button(text=tr.t(lang, "btn_order_plugin"), url=PLUGIN_SHOP)
+	builder.button(text=tr.t(lang, "btn_cancel"), callback_data=parent)
+	builder.adjust(1)
 	text = f"{tr.t(lang, 'plugins_add_prompt')}\n\n{tr.t(lang, 'plugins_add_warning')}"
 	await callback.message.edit_text(text, reply_markup=builder.as_markup(), link_preview_options=LinkPreviewOptions(is_disabled=True))
 
@@ -135,7 +153,7 @@ async def handle_plugin_upload(message: Message, state: FSMContext):
 		pm = app.app_context.plugin_manager
 		meta = await _stage_and_load_plugin(message.bot, doc, pm)
 	except Exception as e:
-		await message.answer(tr.t(lang, "plugins_add_failed", error=str(e)))
+		await message.answer(tr.t(lang, "plugins_add_failed", error=html.escape(str(e))))
 		return
 	try:
 		if not pm.enable(meta.uuid):
@@ -155,7 +173,7 @@ async def handle_plugin_upload(message: Message, state: FSMContext):
 		target_chat = data.get("last_chat_id") or message.chat.id
 		target_msg = data.get("last_message_id") or message.message_id
 		back_kb = InlineKeyboardBuilder()
-		back_kb.button(text=tr.t(lang, "btn_back"), callback_data="plugins:list:1")
+		back_kb.button(text=tr.t(lang, "btn_back"), callback_data=data.get("plugin_parent", "menu:plugins"))
 		try:
 			await message.bot.edit_message_text(
 				tr.t(lang, "plugins_add_success", name=meta.name, version=meta.version),
@@ -177,7 +195,7 @@ async def handle_plugin_upload(message: Message, state: FSMContext):
 		target_chat = data.get("last_chat_id") or message.chat.id
 		target_msg = data.get("last_message_id") or message.message_id
 		back_kb = InlineKeyboardBuilder()
-		back_kb.button(text=tr.t(lang, "btn_back"), callback_data="plugins:list:1")
+		back_kb.button(text=tr.t(lang, "btn_back"), callback_data=data.get("plugin_parent", "menu:plugins"))
 		try:
 			await message.bot.edit_message_text(
 				tr.t(lang, "plugins_add_failed", error=str(e)),
@@ -191,26 +209,22 @@ async def handle_plugin_upload(message: Message, state: FSMContext):
 
 
 @router.callback_query(F.data.startswith("plugins:list"))
-async def list_plugins(callback: CallbackQuery, state: FSMContext):
+async def list_plugins(callback: CallbackQuery, state: FSMContext, *, page=None):
+	await state.clear()
 	cfg = app.app_context.config
 	user = await app.app_context.db.get_user(callback.from_user.id)
 	lang = user.get("language") or cfg.default_language
 	pm = app.app_context.plugin_manager
 	items_all = []
-	for meta in sorted(pm.plugins.values(), key=lambda m: (m.name or "").lower()):
+	for meta in _ordered_plugins(pm):
 		status = tr.t(lang, "plugin_enabled") if meta.enabled else tr.t(lang, "plugin_disabled")
 		if meta.module is None and meta.load_error:
 			status = tr.t(lang, "plugin_load_failed")
 		items_all.append((meta.uuid, f"{meta.name} v{meta.version} — {status}"))
 	total = len(items_all)
-	PAGE_SIZE = 8
-	page = 1
-	try:
-		parts = (callback.data or "").split(":")
-		if len(parts) >= 3:
-			page = max(1, int(parts[2]))
-	except Exception:
-		page = 1
+	if page is None:
+		raw = callback.data.removeprefix("plugins:list:")
+		page = max(1, int(raw)) if raw.isascii() and raw.isdigit() else 1
 	total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
 	if page > total_pages:
 		page = total_pages
@@ -219,7 +233,10 @@ async def list_plugins(callback: CallbackQuery, state: FSMContext):
 	items = items_all[start:stop]
 	if total == 0:
 		builder = InlineKeyboardBuilder()
+		builder.button(text=tr.t(lang, "btn_order_plugin"), url=PLUGIN_SHOP)
+		builder.button(text=tr.t(lang, "btn_plugins_add"), callback_data="plugins:add:list")
 		builder.button(text=tr.t(lang, "btn_back"), callback_data="menu:plugins")
+		builder.adjust(1)
 		await callback.message.edit_text(tr.t(lang, "plugins_list_empty"), reply_markup=builder.as_markup())
 		return
 	builder = InlineKeyboardBuilder()
@@ -228,15 +245,13 @@ async def list_plugins(callback: CallbackQuery, state: FSMContext):
 	nav_added = False
 	if total_pages > 1:
 		if page > 1:
-			builder.button(text=tr.t(lang, "btn_prev_page"), callback_data=f"plugins:list:{page-1}")
+			builder.button(text=tr.t(lang, "btn_back"), callback_data=f"plugins:list:{page-1}")
 		if page < total_pages:
 			builder.button(text=tr.t(lang, "btn_next_page"), callback_data=f"plugins:list:{page+1}")
 		nav_added = True
-	builder.button(text=tr.t(lang, "btn_back"), callback_data="menu:plugins")
-	if nav_added:
-		builder.adjust(1, 2, 1)
-	else:
-		builder.adjust(1, 1)
+	builder.button(text=tr.t(lang, "btn_to_plugins" if page > 1 else "btn_back"), callback_data="menu:plugins")
+	nav_count = int(page > 1) + int(page < total_pages)
+	builder.adjust(*([1] * len(items)), *([nav_count] if nav_added else []), 1)
 	title_lines = [tr.t(lang, "plugins_list_title")]
 	try:
 		title_lines.append(tr.t(lang, "templates_page", current=page, total=total_pages))
@@ -250,7 +265,7 @@ async def plugin_item(callback: CallbackQuery, state: FSMContext):
 	cfg = app.app_context.config
 	user = await app.app_context.db.get_user(callback.from_user.id)
 	lang = user.get("language") or cfg.default_language
-	uuid = callback.data.split(":")[-1]
+	uuid = callback.data.split(":", 2)[-1]
 	pm = app.app_context.plugin_manager
 	meta = pm.plugins.get(uuid)
 	if not meta:
@@ -262,7 +277,7 @@ async def plugin_item(callback: CallbackQuery, state: FSMContext):
 	else:
 		builder.button(text=tr.t(lang, "btn_plugin_enable"), callback_data=f"plugins:toggle:{uuid}")
 	builder.button(text=tr.t(lang, "btn_plugin_remove"), callback_data=f"plugins:remove:{uuid}")
-	builder.button(text=tr.t(lang, "btn_back"), callback_data="plugins:list")
+	builder.button(text=tr.t(lang, "btn_back"), callback_data=f"plugins:list:{_plugin_page(pm, uuid)}")
 	builder.adjust(1, 1, 1)
 	lines = []
 	lines.append(f"{tr.t(lang, 'plugin_label_name')}: <code>{html.escape(meta.name)}</code>")
@@ -279,7 +294,7 @@ async def plugin_toggle(callback: CallbackQuery, state: FSMContext):
 	cfg = app.app_context.config
 	user = await app.app_context.db.get_user(callback.from_user.id)
 	lang = user.get("language") or cfg.default_language
-	uuid = callback.data.split(":")[-1]
+	uuid = callback.data.split(":", 2)[-1]
 	pm = app.app_context.plugin_manager
 	meta = pm.plugins.get(uuid)
 	if not meta:
@@ -296,16 +311,37 @@ async def plugin_toggle(callback: CallbackQuery, state: FSMContext):
 	except Exception:
 		pass
 	await asyncio.sleep(1)
-	await list_plugins(callback, state)
+	await list_plugins(callback, state, page=_plugin_page(pm, uuid))
 
 
 @router.callback_query(F.data.startswith("plugins:remove:"))
+async def confirm_plugin_remove(callback: CallbackQuery, state: FSMContext):
+	user = await app.app_context.db.get_user(callback.from_user.id)
+	lang = user.get("language") or app.app_context.config.default_language
+	uuid = callback.data.split(":", 2)[-1]
+	meta = app.app_context.plugin_manager.plugins.get(uuid)
+	if not meta:
+		await list_plugins(callback, state)
+		return
+	builder = InlineKeyboardBuilder()
+	builder.button(text=tr.t(lang, "btn_cancel"), callback_data=f"plugins:item:{uuid}")
+	builder.button(text=tr.t(lang, "btn_plugin_remove"), callback_data=f"plugins:confirm:{uuid}")
+	await callback.message.edit_text(
+		tr.t(lang, "plugin_confirm_remove", name=html.escape(meta.name)), reply_markup=builder.as_markup(),
+	)
+
+
+@router.callback_query(F.data.startswith("plugins:confirm:"))
 async def plugin_remove(callback: CallbackQuery, state: FSMContext):
 	cfg = app.app_context.config
 	user = await app.app_context.db.get_user(callback.from_user.id)
 	lang = user.get("language") or cfg.default_language
-	uuid = callback.data.split(":")[-1]
+	uuid = callback.data.split(":", 2)[-1]
 	pm = app.app_context.plugin_manager
+	if uuid not in pm.plugins:
+		await list_plugins(callback, state)
+		return
+	page = _plugin_page(pm, uuid)
 	pm.remove(uuid)
 	try:
 		await sync_bot_commands(callback.message.bot, pm)
@@ -313,4 +349,4 @@ async def plugin_remove(callback: CallbackQuery, state: FSMContext):
 		pass
 	await callback.message.edit_text(tr.t(lang, "plugin_removed"))
 	await asyncio.sleep(1)
-	await list_plugins(callback, state)
+	await list_plugins(callback, state, page=page)

@@ -5,9 +5,12 @@ from aiogram.client.default import DefaultBotProperties
 
 import tg_bot_exfa.app as app
 from tg_bot_exfa.commands import sync_bot_commands
+from tg_bot_exfa.appearance import TelegramAppearance
 from tg_bot_exfa.config import hash_password, load_config, save_config, update_config_values
 from tg_bot_exfa.storage.db import Database
-from tg_bot_exfa.handlers.start import router as start_router
+from tg_bot_exfa.handlers.start import CommunityIntroMiddleware, router as start_router
+from api.seller import enabled as seller_enabled
+from tg_bot_exfa.handlers import seller
 from tg_bot_exfa.handlers.callbacks import router as callbacks_router
 from tg_bot_exfa.handlers.plugins import router as plugins_router
 from tg_bot_exfa.handlers.plugin_cmds import router as plugin_cmds_router
@@ -39,12 +42,13 @@ async def run_bot() -> None:
         cfg.password_md5 = password_md5
         cfg.default_language = lang
         save_config(cfg)
-        try:
-            session_cookie = input("Enter SESSION_COOKIE (optional, press Enter to skip): ").strip()
-            if session_cookie:
-                update_config_values(cfg.path, SESSION_COOKIE=session_cookie)
-        except Exception:
-            pass
+        if not seller_enabled():
+            try:
+                session_cookie = input("Enter SESSION_COOKIE (optional, press Enter to skip): ").strip()
+                if session_cookie:
+                    update_config_values(cfg.path, SESSION_COOKIE=session_cookie)
+            except Exception:
+                pass
     db = Database(str(DATABASE_PATH))
     await db.init()
     try:
@@ -55,10 +59,14 @@ async def run_bot() -> None:
         logging.getLogger("exfador.bot").warning("Runtime history cleanup failed: %s", exc)
     app.app_context = app.AppContext(cfg, db)
     bot = Bot(token=cfg.token, default=DefaultBotProperties(parse_mode="HTML"))
+    bot.session.middleware(TelegramAppearance())
     app.app_context.bot = bot
     fsm_storage = SQLiteStorage(DATABASE_PATH)
     await fsm_storage.init()
     dp = Dispatcher(storage=fsm_storage)
+    intro = CommunityIntroMiddleware()
+    dp.message.outer_middleware(intro)
+    dp.callback_query.outer_middleware(intro)
     try:
         PLUGINS_PATH.mkdir(parents=True, exist_ok=True)
         PLUGIN_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -82,48 +90,53 @@ async def run_bot() -> None:
         await sync_bot_commands(bot, pm)
     except Exception as e:
         log.warning("Failed to set bot commands: %s", e)
-    try:
-        full_text = (
+    if seller_enabled():
+        log.info("Seller API read-only mode")
+    else:
+        try:
+            full_text = (
 
-            "👨‍💻 Dev: t.me/exfador\n📢 @starvellapi  |  💬 @community_starvell"
-        )
-        short_text = full_text.replace("\n", " ").strip()
-        if len(short_text) > 120:
-            short_text = short_text[:120]
-        await bot.set_my_short_description(short_description=short_text)
-        try:
-            await bot.set_my_description(description=full_text)
+                "Starvell · CoxerHub\n📢 @coxerhub  |  💬 @coxerhub_ch"
+            )
+            short_text = full_text.replace("\n", " ").strip()
+            if len(short_text) > 120:
+                short_text = short_text[:120]
+            await bot.set_my_short_description(short_description=short_text)
+            try:
+                await bot.set_my_description(description=full_text)
+            except Exception as e:
+                log.warning("Failed to set long description: %s", e)
+            try:
+                await bot.get_my_short_description()
+            except Exception as e:
+                log.warning("Unable to read back short description: %s", e)
         except Exception as e:
-            log.warning("Failed to set long description: %s", e)
+            log.exception("Failed to set short description: %s", e)
         try:
-            await bot.get_my_short_description()
+            osnova_cfg = load_osnova_config()
+            session_cookie = (osnova_cfg or {}).get("SESSION_COOKIE", "")
+            profile_name = "NULL"
+            try:
+                auth = await fetch_homepage_data(session_cookie)
+                if auth.get("authorized") and auth.get("user"):
+                    user = auth.get("user") or {}
+                    profile_name = str(user.get("username") or user.get("login") or user.get("id") or "NULL")
+            except Exception as e:
+                log.warning("Auth check failed while setting bot name: %s", e)
+            new_name = f"COXERHUB STARVELL | {profile_name}"
+            if len(new_name) > 64:
+                new_name = new_name[:64]
+            current = getattr(await bot.get_my_name(), "name", None)
+            if current != new_name:
+                await bot.set_my_name(name=new_name)
+                log.info("Bot name set to: %r", new_name)
+            else:
+                log.info("Bot name unchanged: %r", current)
         except Exception as e:
-            log.warning("Unable to read back short description: %s", e)
-    except Exception as e:
-        log.exception("Failed to set short description: %s", e)
-    try:
-        osnova_cfg = load_osnova_config()
-        session_cookie = (osnova_cfg or {}).get("SESSION_COOKIE", "")
-        profile_name = "NULL"
-        try:
-            auth = await fetch_homepage_data(session_cookie)
-            if auth.get("authorized") and auth.get("user"):
-                user = auth.get("user") or {}
-                profile_name = str(user.get("username") or user.get("login") or user.get("id") or "NULL")
-        except Exception as e:
-            log.warning("Auth check failed while setting bot name: %s", e)
-        new_name = f"COXERHUB STARVELL | {profile_name}"
-        if len(new_name) > 64:
-            new_name = new_name[:64]
-        current = getattr(await bot.get_my_name(), "name", None)
-        if current != new_name:
-            await bot.set_my_name(name=new_name)
-            log.info("Bot name set to: %r", new_name)
-        else:
-            log.info("Bot name unchanged: %r", current)
-    except Exception as e:
-        log.warning("Failed to set bot name: %s", e)
+            log.warning("Failed to set bot name: %s", e)
     dp.include_router(start_router)
+    if seller_enabled():
+        dp.include_router(seller.router)
     dp.include_router(callbacks_router)
     dp.include_router(plugins_router)
     dp.include_router(plugin_cmds_router)
@@ -140,7 +153,7 @@ async def run_bot() -> None:
         await sync_bot_commands(bot, pm)
     except Exception as e:
         log.warning("Plugin init or command sync failed: %s", e)
-    mt = asyncio.create_task(start_monitor())
+    mt = asyncio.create_task(seller.watch() if seller_enabled() else start_monitor())
     app.app_context.monitor_task = mt
     log.info("Polling started")
     try:
