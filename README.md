@@ -2,13 +2,13 @@
 
 # Заказы и чаты Starvell в Telegram
 
-**Установка**　[Windows](#установка-на-windows) · [Ubuntu и Debian](#установка-на-linux-ubuntu--debian) · [Docker](#docker)
+**Установка**　[<kbd>Windows</kbd>](#установка-на-windows) · [<kbd>Ubuntu и Debian</kbd>](#установка-на-linux-ubuntu--debian) · [<kbd>Docker</kbd>](#docker)
 
 Покупатель написал в Starvell. Откройте уведомление в Telegram, ответьте текстом, фото или шаблоном. Бот отметит чат прочитанным. Из уведомления о продаже можно перейти к заказу и оформить возврат.
 
-**Настройка**　[Конфигурация](#конфигурация) · [Плагины](#плагины) · [Поддержка](#контакты)
+**Настройка**　[<kbd>Конфигурация</kbd>](#конфигурация) · [<kbd>Плагины</kbd>](#плагины) · [<kbd>Поддержка</kbd>](#контакты)
 
-## Что изменилось в [версии 1.4](https://github.com/exfador/starvell_api/releases/tag/1.4)
+## Что изменилось в [<kbd>версии 1.4</kbd>](https://github.com/exfador/starvell_api/releases/tag/1.4)
 
 - **Чаты.** При первом запуске бот показывает непрочитанные сообщения. Новые события приходят через Socket.IO, а периодический опрос остаётся на случай разрыва связи.
 - **Лоты.** Бот учитывает паузу, которую назначает Starvell, и присылает одно уведомление за цикл поднятия.
@@ -16,9 +16,9 @@
 
 ## Для разработчиков
 
-[Клиент Starvell API](api/) получает данные площадки, а [бот на aiogram 3](tg_bot_exfa/) отвечает за диалоги. Данные пользователей хранятся в SQLite в файле `tg_bot_exfa/bot.sqlite3`.
+[<kbd>Клиент Starvell API</kbd>](api/) получает данные площадки, а [<kbd>бот на aiogram 3</kbd>](tg_bot_exfa/) отвечает за диалоги. Данные пользователей хранятся в SQLite в файле `tg_bot_exfa/bot.sqlite3`.
 
-[Тесты](tests/) · [Зависимости](requirements.txt) · [Запуск бота](run_bot.py)
+[<kbd>Тесты</kbd>](tests/) · [<kbd>Зависимости</kbd>](requirements.txt) · [<kbd>Запуск бота</kbd>](run_bot.py)
 
 ## Возможности
 
@@ -62,7 +62,7 @@
 
 | Поле | Описание |
 |------|----------|
-| `BOT_TOKEN` | токен от [@BotFather](https://t.me/botfather) |
+| `BOT_TOKEN` | токен от [<kbd>@BotFather</kbd>](https://t.me/botfather) |
 | `BOT_PASSWORD` / `BOT_PASSWORD_MD5` | пароль для входа в бот; открытый пароль сохраняется как PBKDF2-SHA256, старый MD5 автоматически мигрирует после входа |
 | `SESSION_COOKIE` | cookie-сессия авторизованного аккаунта Starvell (как в браузере) |
 | `DEFAULT_LANGUAGE` | `ru` или `en` |
@@ -86,7 +86,7 @@
 
 ## Установка на Windows
 
-1. Установите **Python 3.11** (или новее): [python.org](https://www.python.org/downloads/)  
+1. Установите **Python 3.11** (или новее): [<kbd>python.org</kbd>](https://www.python.org/downloads/)  
    При установке включите **Add Python to PATH**.
 
 2. Один раз установите зависимости: запустите **`setup_bot.bat`**.
@@ -143,7 +143,7 @@ STARVELL_SESSION='...' STARVELL_SID='...' STARVELL_MY_GAMES='14' \
 python -m scripts.live_smoke
 ```
 
-Скрипт не отправляет сообщения, не делает возвраты и не изменяет предложения. Сессионные значения в отчёт не выводятся. Проверки `messages_list_v2` и `orders_list` подтверждают документированные методы Starvell, которые бот использует для истории чата и статистики; описание API — в [docs/starvell-api.md](docs/starvell-api.md).
+Скрипт не отправляет сообщения, не делает возвраты и не изменяет предложения. Сессионные значения в отчёт не выводятся. Проверки `messages_list_v2` и `orders_list` подтверждают документированные методы Starvell, которые бот использует для истории чата и статистики; описание API — в [<kbd>docs/starvell-api.md</kbd>](docs/starvell-api.md).
 
 ---
 
@@ -153,4 +153,4 @@ python -m scripts.live_smoke
 
 ## Контакты
 
-[Чат поддержки](https://t.me/community_starvell) · [Новости проекта](https://t.me/starvellapi) · [Разработчик](https://t.me/exfador)
+[<kbd>Чат поддержки</kbd>](https://t.me/community_starvell) · [<kbd>Новости проекта</kbd>](https://t.me/starvellapi) · [<kbd>Разработчик</kbd>](https://t.me/exfador)
