@@ -2,13 +2,13 @@
 
 # Заказы и чаты Starvell в Telegram
 
-**Установка**　[<kbd>Windows</kbd>](#установка-на-windows) · [<kbd>Ubuntu и Debian</kbd>](#установка-на-linux-ubuntu--debian) · [<kbd>Docker</kbd>](#docker)
+**Установка**　[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-windows-2c0a.svg" alt="Windows" align="middle">](#установка-на-windows) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-ubuntu-i-debian-99ff.svg" alt="Ubuntu и Debian" align="middle">](#установка-на-linux-ubuntu--debian) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-docker-2bbd.svg" alt="Docker" align="middle">](#docker)
 
 Покупатель написал в Starvell. Откройте уведомление в Telegram, ответьте текстом, фото или шаблоном. Бот отметит чат прочитанным. Из уведомления о продаже можно перейти к заказу и оформить возврат.
 
-**Настройка**　[<kbd>Конфигурация</kbd>](#конфигурация) · [<kbd>Плагины</kbd>](#плагины) · [<kbd>Поддержка</kbd>](#контакты)
+**Настройка**　[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-konfiguratsiya-9656.svg" alt="Конфигурация" align="middle">](#конфигурация) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-plaginy-d849.svg" alt="Плагины" align="middle">](#плагины) · [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-podderzhka-79a6.svg" alt="Поддержка" align="middle">](#контакты)
 
-## Что изменилось в [<kbd>версии 1.4</kbd>](https://github.com/exfador/starvell_api/releases/tag/1.4)
+## Что изменилось в [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-versii-1-4-9eab.svg" alt="версии 1.4" align="middle">](https://github.com/exfador/starvell_api/releases/tag/1.4)
 
 - **Чаты.** При первом запуске бот показывает непрочитанные сообщения. Новые события приходят через Socket.IO, а периодический опрос остаётся на случай разрыва связи.
 - **Лоты.** Бот учитывает паузу, которую назначает Starvell, и присылает одно уведомление за цикл поднятия.
@@ -16,9 +16,9 @@
 
 ## Для разработчиков
 
-[<kbd>Клиент Starvell API</kbd>](api/) получает данные площадки, а [<kbd>бот на aiogram 3</kbd>](tg_bot_exfa/) отвечает за диалоги. Данные пользователей хранятся в SQLite в файле `tg_bot_exfa/bot.sqlite3`.
+[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-klient-starvell-api-2d72.svg" alt="Клиент Starvell API" align="middle">](api/) получает данные площадки, а [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-bot-na-aiogram-3-1a81.svg" alt="бот на aiogram 3" align="middle">](tg_bot_exfa/) отвечает за диалоги. Данные пользователей хранятся в SQLite в файле `tg_bot_exfa/bot.sqlite3`.
 
-[<kbd>Тесты</kbd>](tests/) · [<kbd>Зависимости</kbd>](requirements.txt) · [<kbd>Запуск бота</kbd>](run_bot.py)
+[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-testy-cc16.svg" alt="Тесты" align="middle">](tests/) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-zavisimosti-0502.svg" alt="Зависимости" align="middle">](requirements.txt) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-zapusk-bota-f6ce.svg" alt="Запуск бота" align="middle">](run_bot.py)
 
 ## Возможности
 
@@ -62,7 +62,7 @@
 
 | Поле | Описание |
 |------|----------|
-| `BOT_TOKEN` | токен от [<kbd>@BotFather</kbd>](https://t.me/botfather) |
+| `BOT_TOKEN` | токен от [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-botfather-b52b.svg" alt="@BotFather" align="middle">](https://t.me/botfather) |
 | `BOT_PASSWORD` / `BOT_PASSWORD_MD5` | пароль для входа в бот; открытый пароль сохраняется как PBKDF2-SHA256, старый MD5 автоматически мигрирует после входа |
 | `SESSION_COOKIE` | cookie-сессия авторизованного аккаунта Starvell (как в браузере) |
 | `DEFAULT_LANGUAGE` | `ru` или `en` |
@@ -86,7 +86,7 @@
 
 ## Установка на Windows
 
-1. Установите **Python 3.11** (или новее): [<kbd>python.org</kbd>](https://www.python.org/downloads/)  
+1. Установите **Python 3.11** (или новее): [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-python-org-9f93.svg" alt="python.org" align="middle">](https://www.python.org/downloads/)  
    При установке включите **Add Python to PATH**.
 
 2. Один раз установите зависимости: запустите **`setup_bot.bat`**.
@@ -143,7 +143,7 @@ STARVELL_SESSION='...' STARVELL_SID='...' STARVELL_MY_GAMES='14' \
 python -m scripts.live_smoke
 ```
 
-Скрипт не отправляет сообщения, не делает возвраты и не изменяет предложения. Сессионные значения в отчёт не выводятся. Проверки `messages_list_v2` и `orders_list` подтверждают документированные методы Starvell, которые бот использует для истории чата и статистики; описание API — в [<kbd>docs/starvell-api.md</kbd>](docs/starvell-api.md).
+Скрипт не отправляет сообщения, не делает возвраты и не изменяет предложения. Сессионные значения в отчёт не выводятся. Проверки `messages_list_v2` и `orders_list` подтверждают документированные методы Starvell, которые бот использует для истории чата и статистики; описание API — в [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/text-docs-starvell-api-md-e94e.svg" alt="docs/starvell-api.md" align="middle">](docs/starvell-api.md).
 
 ---
 
@@ -153,4 +153,4 @@ python -m scripts.live_smoke
 
 ## Контакты
 
-[<kbd>Чат поддержки</kbd>](https://t.me/community_starvell) · [<kbd>Новости проекта</kbd>](https://t.me/starvellapi) · [<kbd>Разработчик</kbd>](https://t.me/exfador)
+[<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-chat-podderzhki-091e.svg" alt="Чат поддержки" align="middle">](https://t.me/community_starvell) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-novosti-proekta-59be.svg" alt="Новости проекта" align="middle">](https://t.me/starvellapi) [<img src="https://raw.githubusercontent.com/exfador/exfador/b1d9eb9efe112dee19326035ee62d0e062d17ce2/assets/buttons/nav-razrabotchik-ab20.svg" alt="Разработчик" align="middle">](https://t.me/exfador)
