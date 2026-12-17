@@ -1,5 +1,3 @@
-![Starvell Bot](https://raw.githubusercontent.com/exfador/exfador/fdb1a880080dd2e3558e6246f057c2256d9ee6ba/assets/cxh-starvell_api.png)
-
 # Заказы и чаты Starvell в Telegram
 
 **Установка**<br>
